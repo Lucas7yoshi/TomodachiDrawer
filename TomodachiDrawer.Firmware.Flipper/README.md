@@ -55,6 +55,8 @@ file again.
 
 - While the app is open the Flipper is only a controller, so qFlipper cannot
   reach it. Close the app to get the normal USB connection back.
+- The app only works when plugged into a Switch. A PC rejects the controller's
+  reports, so there the app stays on **Connected, starting...**.
 - **USB connection lost** means the Switch stopped talking to the Flipper.
   Check the cable and start again.
 - **TDLD file is corrupt** or **Not a version 3 TDLD file** means the file was

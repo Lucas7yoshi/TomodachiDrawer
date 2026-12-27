@@ -176,8 +176,9 @@ static usbd_respond gamepad_ep_config(usbd_device* dev, uint8_t cfg) {
     case 1:
         usbd_ep_config(dev, HID_EP_IN, USB_EPTYPE_INTERRUPT, HID_EP_SIZE);
         usbd_reg_endpoint(dev, HID_EP_IN, gamepad_ep_callback);
-        // The completion of this empty packet makes the semaphore available.
-        usbd_ep_write(dev, HID_EP_IN, NULL, 0);
+        // A freshly configured endpoint is idle, so it can take a report.
+        // Fails when the semaphore is already available, which is fine.
+        furi_semaphore_release(hid_semaphore);
         usb_configured = true;
         return usbd_ack;
     default:
@@ -483,7 +484,7 @@ int32_t tomodachi_drawer_app(void* p) {
     if(opened) {
         app->input_queue = furi_message_queue_alloc(8, sizeof(InputEvent));
         app->view_port = view_port_alloc();
-        hid_semaphore = furi_semaphore_alloc(1, 0);
+        hid_semaphore = furi_semaphore_alloc(1, 1);
 
         view_port_draw_callback_set(app->view_port, app_render_callback, app);
         view_port_input_callback_set(app->view_port, app_input_callback, app->input_queue);
