@@ -370,3 +370,5 @@ FodyWeavers.xsd
 .DS_Store
 
 .c*/
+# Local release folder
+/dist/

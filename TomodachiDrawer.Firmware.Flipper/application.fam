@@ -1,0 +1,11 @@
+App(
+    appid="tomodachi_drawer",
+    name="Tomodachi Drawer",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="tomodachi_drawer_app",
+    requires=["gui", "storage", "dialogs"],
+    stack_size=4 * 1024,
+    fap_category="Games",
+    fap_version="1.0",
+    fap_description="Plays TomodachiDrawer .tdld drawings on a Nintendo Switch",
+)

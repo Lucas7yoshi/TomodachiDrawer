@@ -24,6 +24,13 @@ As of 0.6.0 the program is also compatibile with RP2350 based boards, such as th
 
 ESP32-S3 boards are also supported. The recommended board is the Waveshare ESP32-S3-Zero - same physical form factor as the RP2040-Zero and onboard WS2812. Other tested S3 boards (Espressif DevKitC-1 in both LED-rev variants, DevKitM-1, Adafruit QT Py ESP32-S3, Lolin S3 Mini, M5Stack AtomS3) ship pre-built in the release - just pick yours from the "Board" dropdown on the ESP32-S3 tab before flashing. The board choice only affects which GPIO the firmware drives for the status LED; everything else is identical. For unlisted boards you can build a custom firmware via `idf.py menuconfig` - see [TomodachiDrawer.Firmware.ESP32S3/README.md](TomodachiDrawer.Firmware.ESP32S3/README.md). Note that this needs an ESP32-S3 specifically - the original ESP32, ESP32-C3/C6/H2 lack the USB-OTG peripheral required to enumerate as a Switch controller.
 
+Flipper Zero playback is also supported through the external app in
+`TomodachiDrawer.Firmware.Flipper`. Build it with uFBT, send a drawing to the
+Flipper SD card with "Export To Flipper!" on the desktop app's Flipper tab, and
+launch it from the Games menu. See
+[TomodachiDrawer.Firmware.Flipper/README.md](TomodachiDrawer.Firmware.Flipper/README.md). The app presents a Pokken Tournament Pro Pad-compatible USB HID
+device to the Switch.
+
 One UX wrinkle for the single-port S3 boards (S3-Zero, QT Py S3, AtomS3, etc): once the firmware is running it's pretending to be a Switch controller on that one USB-C port, so esptool can't reach it any more. To re-flash a drawing you have to put the chip back into ROM bootloader mode first - hold BOOT while plugging into the PC (or hold BOOT and tap RST if the board has both buttons). Boards with two USB-C ports (DevKitC-1, DevKitM-1) don't have this problem because their second port is a separate USB-UART bridge that esptool can always reach. If you'll be iterating on drawings a lot, the dual-port boards are friendlier.
 
 ## How To Use
