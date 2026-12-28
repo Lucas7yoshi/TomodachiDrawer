@@ -37,6 +37,13 @@
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <Link>EspFirmware\%(RecursiveDir)%(Filename)%(Extension)</Link>
     </None>
+    <!-- Flipper Zero app, for the "Install Flipper App" button. Picked up when
+         the sibling project has been built locally with uFBT. -->
+    <None Include="..\TomodachiDrawer.Firmware.Flipper\dist\tomodachi_drawer.fap" Condition="Exists('..\TomodachiDrawer.Firmware.Flipper\dist\tomodachi_drawer.fap')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <Link>Flipper\tomodachi_drawer.fap</Link>
+    </None>
     <!-- Repo-root LICENSE + third-party licence index, copied into every
          publish artifact so end users see our GPLv3 terms and the esptool
          licence pointer. -->

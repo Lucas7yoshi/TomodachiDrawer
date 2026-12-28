@@ -64,6 +64,9 @@ public partial class MainWindow : Window
     private string? _bundledEsptoolPath;
     private ESP32S3Flasher.FirmwareLayout? _bundledFirmware;
 
+    // The Flipper Zero that the polling loop currently sees, if any.
+    private FlipperZero.Device? _detectedFlipper;
+
     //private SwitchVersion _selectedSwitchVersion = SwitchVersion.None;
     //private int _selectedThemeIndex = 0; // 0 is System.
     private AppSettings _currentSettings = new(); // All cases will result in it being non-null but IntelliSense cant see that far
@@ -230,6 +233,7 @@ public partial class MainWindow : Window
 
         StartPicoPolling();
         StartESP32Polling();
+        StartFlipperPolling();
     }
 
     // Welcome message stuff. For important changes, the ID is incremented by one by hand whenever something notable changes.
@@ -609,6 +613,216 @@ public partial class MainWindow : Window
         ExportESP32Button.IsEnabled = ready && hasImage && !BusyExporting;
         RefreshESP32Button.IsEnabled = _bundledEsptoolPath != null && !BusyExporting;
         FlashESP32FirmwareButton.IsEnabled = ready && _bundledFirmware != null && !BusyExporting;
+    }
+
+    // ── Flipper Zero polling ──────────────────────────────────────────
+    // Only looks for the Flipper's serial port, which does not disturb it.
+
+    private void StartFlipperPolling()
+    {
+        _ = Task.Run(async () =>
+        {
+            while (!_cts.Token.IsCancellationRequested)
+            {
+                try
+                {
+                    var device = FlipperZero.FindDevice();
+                    await Dispatcher.UIThread.InvokeAsync(() => UpdateFlipperUI(device));
+                    await Task.Delay(1000, _cts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch { }
+            }
+        });
+    }
+
+    private void UpdateFlipperUI(FlipperZero.Device? device)
+    {
+        bool wasSeen = _detectedFlipper != null;
+        _detectedFlipper = device;
+
+        if (device != null)
+        {
+            FlipperStatusLabel.Text = $"Flipper Zero found: {device.DisplayName}";
+            FlipperStatusLabel.Foreground = Brushes.Green;
+
+            if (!wasSeen)
+            {
+                AppendLog($"Flipper Zero connected @ {device.DisplayName}");
+                FlipperTab.Header = ">Flipper<";
+                ChipTabControl.SelectedItem = FlipperTab;
+            }
+        }
+        else
+        {
+            FlipperStatusLabel.Text = "Flipper Zero: Not Found";
+            FlipperStatusLabel.Foreground = Brushes.Red;
+
+            if (wasSeen)
+            {
+                AppendLog("Flipper Zero disconnected...");
+                FlipperTab.Header = "Flipper";
+            }
+        }
+
+        UpdateFlipperButtons();
+    }
+
+    private void UpdateFlipperButtons()
+    {
+        bool hasImage = _currentImage != null;
+        bool found = _detectedFlipper != null;
+        FlipperInstallAppButton.IsEnabled = found && !BusyExporting;
+        FlipperExportButton.IsEnabled = found && hasImage && !BusyExporting;
+        FlipperExportTDLDButton.IsEnabled = hasImage && !BusyExporting;
+    }
+
+    // Writes a file to the Flipper's SD card. Failures are logged and shown
+    // to the user. Returns whether the file arrived.
+    private async Task<bool> SendToFlipperAsync(
+        FlipperZero.Device device,
+        string remoteDirectory,
+        string fileName,
+        byte[] data
+    )
+    {
+        try
+        {
+            await Task.Run(() =>
+                FlipperZero.UploadFile(device, remoteDirectory, fileName, data, AppendLog)
+            );
+            return true;
+        }
+        catch (FlipperZero.FlipperException ex)
+        {
+            AppendLog($"Flipper Zero transfer failed: {ex.Message}");
+            await ShowMessageAsync("Flipper Zero transfer failed", ex.Message);
+            return false;
+        }
+    }
+
+    private async void FlipperInstallAppButton_Click(object? sender, RoutedEventArgs e)
+    {
+        var device = _detectedFlipper;
+        if (device == null)
+            return;
+
+        var appPath = FlipperZero.FindBundledApp();
+        if (appPath == null)
+        {
+            _ = ShowMessageAsync(
+                "Flipper app not found",
+                $"Could not find {FlipperZero.AppFileName} next to this program.\n\n"
+                    + "Build it with uFBT (see TomodachiDrawer.Firmware.Flipper/README.md), then "
+                    + $"either put it in a \"Flipper\" folder next to this program, or copy it to "
+                    + $"{FlipperZero.AppDirectory} on the Flipper with qFlipper."
+            );
+            return;
+        }
+
+        BusyExporting = true;
+        CancelDrawButton.IsEnabled = false; // nothing is being generated
+        UpdateFlipperButtons();
+        try
+        {
+            AppendLog($"Installing {appPath} on the Flipper Zero...");
+            byte[] appBytes = await File.ReadAllBytesAsync(appPath);
+            if (
+                await SendToFlipperAsync(
+                    device,
+                    FlipperZero.AppDirectory,
+                    FlipperZero.AppFileName,
+                    appBytes
+                )
+            )
+            {
+                AppendLog(
+                    "Installed. On the Flipper it is under Apps -> Games -> Tomodachi Drawer."
+                );
+            }
+        }
+        catch (IOException ex)
+        {
+            AppendLog($"Could not read {appPath}: {ex.Message}");
+        }
+        finally
+        {
+            BusyExporting = false;
+            UpdateFlipperButtons();
+        }
+    }
+
+    private async void FlipperExportButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_currentImage == null)
+            return;
+        var device = _detectedFlipper;
+        if (device == null)
+            return;
+        if (!EnsureSwitchVersionSelected())
+            return;
+
+        var ctx = CaptureExportContext();
+        string fileName = FlipperZero.MakeDrawingFileName(_currentImagePath);
+
+        BusyExporting = true;
+        UpdateFlipperButtons();
+        try
+        {
+            var (tdldBytes, totalTime, bucketDecisions) = await GenerateTdldAsync(
+                ctx.Snapshot,
+                ctx.DrawSettings,
+                "Exporting to Flipper Zero"
+            );
+            SetEstimate(totalTime);
+
+            CancelDrawButton.IsEnabled = false; // generation is over
+            if (
+                await SendToFlipperAsync(
+                    device,
+                    FlipperZero.DrawingsDirectory,
+                    fileName,
+                    tdldBytes
+                )
+            )
+            {
+                AppendLog(
+                    $"Saved the drawing on the Flipper Zero as {fileName}. Open Apps -> Games -> "
+                        + "Tomodachi Drawer on the Flipper, select it, then plug the Flipper "
+                        + "into the Switch."
+                );
+                ReportImageExport(ctx, totalTime, "Flipper Zero", bucketDecisions);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog("Draw cancelled.");
+        }
+        finally
+        {
+            BusyExporting = false;
+            UpdateFlipperButtons();
+        }
+    }
+
+    private void FlipperOutputExplanationButton_Click(object? sender, RoutedEventArgs e)
+    {
+        _ = ShowMessageAsync(
+            "",
+            "A Flipper Zero can draw instead of an RP2040 or ESP32-S3 board. It needs two things on its microSD card:\r\n"
+                + "- The Tomodachi Drawer app, which plays the drawing instructions to the Switch\r\n"
+                + "- The drawing instructions themselves (a .tdld file).\r\n\r\n"
+                + "Connect the Flipper to this PC with a USB-C cable and leave it on its normal desktop screen. Close qFlipper, as only one program can talk to the Flipper at a time.\r\n\r\n"
+                + "You only install the app once (\"Install Flipper App\"). After that, load an image and hit \"Export To Flipper!\" for each drawing. Drawings are kept on the SD card under their image name, so you can store several.\r\n\r\n"
+                + "To draw: on the Flipper open Apps -> Games -> Tomodachi Drawer, select the drawing, then plug the Flipper into the Switch. Press Back on the Flipper to stop.\r\n\r\n"
+                + "While the app is open on the Flipper it is only a controller, so this program cannot see it. Close the app to export another drawing.\r\n\r\n"
+                + "If the Flipper says the app is outdated, its firmware does not match the app. Update the Flipper firmware, or rebuild the app with uFBT.\r\n\r\n"
+                + "YOU MUST HAVE \"Pro Controller Wired Communication\" ENABLED on the Switch.\r\n"
+                + "Go to System Settings -> Controllers & Accessories -> Pro Controller Wired Communication\r\n"
+        );
     }
 
     private void ESP32BoardComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)

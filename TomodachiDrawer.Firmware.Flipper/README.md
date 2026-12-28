@@ -20,9 +20,16 @@ cd TomodachiDrawer.Firmware.Flipper
 ufbt
 ```
 
-Copy `dist/tomodachi_drawer.fap` to `/ext/apps/Games/` on the Flipper with
-qFlipper. Or, with the Flipper connected to the PC, run `ufbt launch` to build,
-install and start it in one step.
+Then install it in one of these ways:
+
+- In the TomodachiDrawer desktop app, open the **Flipper** tab and press
+  **Install Flipper App**. The desktop app finds `tomodachi_drawer.fap` in a
+  `Flipper` folder next to it. Building the desktop app after `ufbt` puts it
+  there.
+- Copy `dist/tomodachi_drawer.fap` to `/ext/apps/Games/` on the Flipper with
+  qFlipper.
+- With the Flipper connected to the PC, run `ufbt launch` to build, install and
+  start it in one step.
 
 If the Flipper says the app is outdated or the API does not match, run
 `ufbt update` and update the Flipper firmware so both are the same version, then
@@ -30,10 +37,17 @@ build again.
 
 ## 2. Copy a drawing to the Flipper
 
-1. Open your image in the TomodachiDrawer desktop app and set it up as usual.
-2. Choose **File -> Export to .tdld...** and save the file.
-3. Copy the `.tdld` file to `/ext/apps_data/tomodachi_drawer/` on the Flipper SD
-   card with qFlipper. Create the folder if it does not exist.
+1. Connect the Flipper to the PC and leave it on its desktop screen. Close
+   qFlipper, because only one program can talk to the Flipper at a time.
+2. Open your image in the TomodachiDrawer desktop app and set it up as usual.
+3. Open the **Flipper** tab and press **Export To Flipper!**. The drawing is
+   saved on the SD card under the name of the image. Exporting an image with
+   the same name again replaces it.
+
+If the desktop app does not find the Flipper, do it by hand: choose
+**Export to .tdld** on the Flipper tab (or **File -> Export to .tdld...**), then
+copy the file to `/ext/apps_data/tomodachi_drawer/` on the Flipper SD card with
+qFlipper. Create the folder if it does not exist.
 
 ## 3. Draw it
 
@@ -53,8 +67,9 @@ file again.
 
 ## Good to know
 
-- While the app is open the Flipper is only a controller, so qFlipper cannot
-  reach it. Close the app to get the normal USB connection back.
+- While the app is open the Flipper is only a controller, so qFlipper and the
+  desktop app cannot reach it. Close the app to get the normal USB connection
+  back.
 - The app only works when plugged into a Switch. A PC rejects the controller's
   reports, so there the app stays on **Connected, starting...**.
 - **USB connection lost** means the Switch stopped talking to the Flipper.
